@@ -1633,7 +1633,7 @@ hiddenGuns[gun] = true
 end
 local lastCustomMeleeHidden = nil
 local sourceHiddenSince = nil
-local HIDE_CONFIRM_DELAY = 0
+local HIDE_CONFIRM_DELAY = 0.12
 local function isSourceMeleeHidden(gun)
 if not gun then return false end
 local totalParts = 0
@@ -1789,48 +1789,52 @@ syncCustomMeleeFromSource(gun)
 end
 end
 end)
-local TopRight = playerGui:WaitForChild("GUI"):WaitForChild("TopRight")
 local imageMap = {}
+local replacementIds = {}
+local DEFAULT_MELEE_KILL_ICON = "rbxassetid://4194331239"
 for _, melee in ipairs(meleeChoices) do
 local nameObj = KillIcons:FindFirstChild(melee.Name)
 local switchObj = KillIcons:FindFirstChild(melee.Switch)
 if nameObj and switchObj then
-local switchId = switchObj.Value:match("%d+")
-local nameId = nameObj.Value:match("%d+")
+local switchId = tostring(switchObj.Value):match("%d+")
+local nameId = tostring(nameObj.Value):match("%d+")
 if switchId and nameId then
-imageMap[switchId] = "rbxassetid://" .. nameId
+local replacement = "rbxassetid://" .. nameId
+imageMap[switchId] = replacement
+replacementIds[nameId] = true
 end
 end
 end
-local function hookFrame(frame)
-if isKilled or not frame:IsA("Frame") then return end
-local killer = frame:WaitForChild("Killer", 2)
-local pic = frame:WaitForChild("Pic", 2)
-if not killer or not pic then return end
+local killFeed = Workspace:WaitForChild("KillFeed")
+local hookedKillFeedEntries = {}
+local function hookKillFeedEntry(entry)
+if isKilled or not entry or hookedKillFeedEntries[entry] then return end
+local entryNumber = tonumber(entry.Name)
+if not entryNumber or entryNumber < 1 or entryNumber > 8 then return end
+local killer = entry:WaitForChild("Killer", 2)
+local weapon = entry:WaitForChild("Weapon", 2)
+if not killer or not weapon or not killer:IsA("StringValue") or not weapon:IsA("StringValue") then return end
+hookedKillFeedEntries[entry] = true
 local function update()
-if isKilled then return end
-local playerServerID = player:FindFirstChild("PlayerServerID")
-if not playerServerID then return end
-local killerName = killer.Text
-local isLocalPlayer =
-killerName == player.Name
-or killerName == player.DisplayName
-or killerName == ("Player " .. tostring(playerServerID.Value))
-if not isLocalPlayer then return end
-local currentId = pic.Image:match("%d+")
-if not currentId then return end
-local replacement = imageMap[currentId]
-if replacement and pic.Image ~= replacement then
-pic.Image = replacement
+if isKilled or killer.Value ~= player.Name then return end
+local currentId = tostring(weapon.Value):match("%d+")
+if not currentId or replacementIds[currentId] or currentId == "4194331239" then return end
+local replacement = imageMap[currentId] or DEFAULT_MELEE_KILL_ICON
+if weapon.Value ~= replacement then
+weapon.Value = replacement
 end
 end
-trackConn(killer:GetPropertyChangedSignal("Text"):Connect(update))
-trackConn(pic:GetPropertyChangedSignal("Image"):Connect(update))
+trackConn(killer:GetPropertyChangedSignal("Value"):Connect(update))
+trackConn(weapon:GetPropertyChangedSignal("Value"):Connect(update))
 update()
 end
-for _, frame in ipairs(TopRight:GetChildren()) do
-hookFrame(frame)
+for index = 1, 8 do
+local entry = killFeed:FindFirstChild(tostring(index))
+if entry then
+hookKillFeedEntry(entry)
 end
+end
+trackConn(killFeed.ChildAdded:Connect(hookKillFeedEntry))
 local function isMobileDevice()
 return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
@@ -1841,7 +1845,6 @@ end
 updateToggleButtonVisibility()
 trackConn(UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(updateToggleButtonVisibility))
 trackConn(UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(updateToggleButtonVisibility))
-trackConn(TopRight.ChildAdded:Connect(hookFrame))
 local AVATAR_USER_ID = 2615068449
 local ACTION_MIN_DELAY = 2.5
 local ACTION_MAX_DELAY = 6.0
