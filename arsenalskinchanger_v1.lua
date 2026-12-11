@@ -1633,7 +1633,7 @@ hiddenGuns[gun] = true
 end
 local lastCustomMeleeHidden = nil
 local sourceHiddenSince = nil
-local HIDE_CONFIRM_DELAY = 0.12
+local HIDE_CONFIRM_DELAY = 0
 local function isSourceMeleeHidden(gun)
 if not gun then return false end
 local totalParts = 0
@@ -1789,24 +1789,27 @@ syncCustomMeleeFromSource(gun)
 end
 end
 end)
-local imageMap = {}
-local replacementIds = {}
-local DEFAULT_MELEE_KILL_ICON = "rbxassetid://4194331239"
-for _, melee in ipairs(meleeChoices) do
-local nameObj = KillIcons:FindFirstChild(melee.Name)
-local switchObj = KillIcons:FindFirstChild(melee.Switch)
-if nameObj and switchObj then
-local switchId = tostring(switchObj.Value):match("%d+")
-local nameId = tostring(nameObj.Value):match("%d+")
-if switchId and nameId then
-local replacement = "rbxassetid://" .. nameId
-imageMap[switchId] = replacement
-replacementIds[nameId] = true
-end
-end
-end
 local killFeed = Workspace:WaitForChild("KillFeed")
 local hookedKillFeedEntries = {}
+local function getMeleeKillIconMaps()
+local imageMap = {}
+local replacementIds = {}
+for _, config in ipairs(meleeChoices) do
+local originalIcon = KillIcons:FindFirstChild(config.Switch)
+local replacementIcon = KillIcons:FindFirstChild(config.Name)
+if originalIcon and replacementIcon
+and originalIcon:IsA("ValueBase")
+and replacementIcon:IsA("ValueBase") then
+local originalId = tostring(originalIcon.Value):match("%d+")
+local replacementId = tostring(replacementIcon.Value):match("%d+")
+if originalId and replacementId then
+imageMap[originalId] = "rbxassetid://" .. replacementId
+replacementIds[replacementId] = true
+end
+end
+end
+return imageMap, replacementIds
+end
 local function hookKillFeedEntry(entry)
 if isKilled or not entry or hookedKillFeedEntries[entry] then return end
 local entryNumber = tonumber(entry.Name)
@@ -1818,9 +1821,11 @@ hookedKillFeedEntries[entry] = true
 local function update()
 if isKilled or killer.Value ~= player.Name then return end
 local currentId = tostring(weapon.Value):match("%d+")
-if not currentId or replacementIds[currentId] or currentId == "4194331239" then return end
-local replacement = imageMap[currentId] or DEFAULT_MELEE_KILL_ICON
-if weapon.Value ~= replacement then
+if not currentId or currentId == "4194331239" then return end
+local imageMap, replacementIds = getMeleeKillIconMaps()
+if replacementIds[currentId] then return end
+local replacement = imageMap[currentId]
+if replacement and weapon.Value ~= replacement then
 weapon.Value = replacement
 end
 end
