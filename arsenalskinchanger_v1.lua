@@ -1546,21 +1546,34 @@ end
 if object:GetAttribute("OriginalGoldenKnifeReflectance") == nil then
 object:SetAttribute("OriginalGoldenKnifeReflectance", object.Reflectance)
 end
+if object:GetAttribute("OriginalGoldenKnifeMaterial") == nil then
+object:SetAttribute("OriginalGoldenKnifeMaterial", object.Material.Name)
+end
 if golden then
 if object.Name == "Handle" or object.Name == "BiteHandle" then
 object.Color = GOLD_KNIFE_HANDLE_COLOR
 else
 object.Color = GOLD_KNIFE_COLOR
 end
+if object.Material ~= Enum.Material.Neon then
+object.Material = Enum.Material.Metal
+end
 object.Reflectance = 0.25
 else
 local originalColor = object:GetAttribute("OriginalGoldenKnifeColor")
 local originalReflectance = object:GetAttribute("OriginalGoldenKnifeReflectance")
+local originalMaterialName = object:GetAttribute("OriginalGoldenKnifeMaterial")
 if typeof(originalColor) == "Color3" then
 object.Color = originalColor
 end
 if typeof(originalReflectance) == "number" then
 object.Reflectance = originalReflectance
+end
+if type(originalMaterialName) == "string" then
+local okMat, matEnum = pcall(function() return Enum.Material[originalMaterialName] end)
+if okMat and matEnum then
+object.Material = matEnum
+end
 end
 end
 end
@@ -1760,22 +1773,82 @@ if player.Character then
 hookCharacter(player.Character)
 end
 trackConn(player.CharacterAdded:Connect(hookCharacter))
+local lastAppliedMelee=nil
+local function isIgnoredTauntName(name)
+if type(name)~="string"then return false end
+return string.find(string.lower(name),"^taunt")~=nil
+end
+local function isUsingKnife()
+local nrpbs=player:FindFirstChild("NRPBS")
+local equippedTool=nrpbs and nrpbs:FindFirstChild("EquippedTool")
+local val=equippedTool and tostring(equippedTool.Value or "")or ""
+return string.find(string.lower(val),"knife",1,true)~=nil
+end
+local function copyValuesIntoGun(gun,sourceMelee)
+for _,child in ipairs(gun:GetChildren())do
+if child:IsA("ValueBase")then
+pcall(function()
+child:Destroy()
+end)
+end
+end
+for attrName in pairs(gun:GetAttributes())do
+if attrName~="Real"then
+gun:SetAttribute(attrName,nil)
+end
+end
+for attrName,attrVal in pairs(sourceMelee:GetAttributes())do
+if not isIgnoredTauntName(attrName)then
+gun:SetAttribute(attrName,attrVal)
+end
+end
+local valueContainer=sourceMelee:FindFirstChild("Model")or sourceMelee
+for _,child in ipairs(valueContainer:GetChildren())do
+if child:IsA("ValueBase")and not isIgnoredTauntName(child.Name)then
+local ok,clonedVal=pcall(function()
+return child:Clone()
+end)
+if ok and clonedVal then
+clonedVal.Parent=gun
+end
+end
+end
+end
+local function syncGunFromCurrentMelee(gun)
+if isKilled or not gun then return end
+local realAttr=gun:GetAttribute("Real")
+if not realAttr or not isUsingKnife()or not string.find(string.lower(tostring(realAttr)),"knife")then return end
+local currentMeleeName=meleeValue and tostring(meleeValue.Value or "")or ""
+if currentMeleeName==""then return end
+local sourceMelee=meleesFolder:FindFirstChild(currentMeleeName)
+if not sourceMelee then return end
+copyValuesIntoGun(gun,sourceMelee)
+end
 spawnTracked(function()
 while not isKilled do
 task.wait(0.35)
 if isKilled then break end
-local wrap = Workspace:FindFirstChild("HWRAP_" .. player.Name)
-local gun = wrap and wrap:FindFirstChild("Gun")
+local wrap=Workspace:FindFirstChild("HWRAP_"..player.Name)
+local gun=wrap and wrap:FindFirstChild("Gun")
+local real=gun and gun:GetAttribute("Real")
 if gun then
 applySkinToGunParts(gun)
 end
-local real = gun and gun:GetAttribute("Real")
-if not wrap or not gun or not real or not string.find(string.lower(real), "knife") then
+if gun and real and isUsingKnife()and string.find(string.lower(tostring(real)),"knife")then
+local currentMelee=tostring(meleeValue.Value or "")
+if currentMelee~=""and currentMelee~=lastAppliedMelee then
+syncGunFromCurrentMelee(gun)
+lastAppliedMelee=currentMelee
+end
+else
+lastAppliedMelee=nil
+end
+if not wrap or not gun or not real or not isUsingKnife()or not string.find(string.lower(tostring(real)),"knife")then
 if cloneModel then
 cloneModel:Destroy()
-cloneModel = nil
-lastCustomMeleeHidden = nil
-sourceHiddenSince = nil
+cloneModel=nil
+lastCustomMeleeHidden=nil
+sourceHiddenSince=nil
 end
 continue
 end
@@ -1789,57 +1862,48 @@ syncCustomMeleeFromSource(gun)
 end
 end
 end)
-local killFeed = Workspace:WaitForChild("KillFeed")
-local hookedKillFeedEntries = {}
-local function getMeleeKillIconMaps()
+local TopRight = playerGui:WaitForChild("GUI"):WaitForChild("TopRight")
 local imageMap = {}
-local replacementIds = {}
-for _, config in ipairs(meleeChoices) do
-local originalIcon = KillIcons:FindFirstChild(config.Switch)
-local replacementIcon = KillIcons:FindFirstChild(config.Name)
-if originalIcon and replacementIcon
-and originalIcon:IsA("ValueBase")
-and replacementIcon:IsA("ValueBase") then
-local originalId = tostring(originalIcon.Value):match("%d+")
-local replacementId = tostring(replacementIcon.Value):match("%d+")
-if originalId and replacementId then
-imageMap[originalId] = "rbxassetid://" .. replacementId
-replacementIds[replacementId] = true
+for _, melee in ipairs(meleeChoices) do
+local nameObj = KillIcons:FindFirstChild(melee.Name)
+local switchObj = KillIcons:FindFirstChild(melee.Switch)
+if nameObj and switchObj then
+local switchId = switchObj.Value:match("%d+")
+local nameId = nameObj.Value:match("%d+")
+if switchId and nameId then
+imageMap[switchId] = "rbxassetid://" .. nameId
 end
 end
 end
-return imageMap, replacementIds
-end
-local function hookKillFeedEntry(entry)
-if isKilled or not entry or hookedKillFeedEntries[entry] then return end
-local entryNumber = tonumber(entry.Name)
-if not entryNumber or entryNumber < 1 or entryNumber > 8 then return end
-local killer = entry:WaitForChild("Killer", 2)
-local weapon = entry:WaitForChild("Weapon", 2)
-if not killer or not weapon or not killer:IsA("StringValue") or not weapon:IsA("StringValue") then return end
-hookedKillFeedEntries[entry] = true
+local function hookFrame(frame)
+if isKilled or not frame:IsA("Frame") then return end
+local killer = frame:WaitForChild("Killer", 2)
+local pic = frame:WaitForChild("Pic", 2)
+if not killer or not pic then return end
 local function update()
-if isKilled or killer.Value ~= player.Name then return end
-local currentId = tostring(weapon.Value):match("%d+")
-if not currentId or currentId == "4194331239" then return end
-local imageMap, replacementIds = getMeleeKillIconMaps()
-if replacementIds[currentId] then return end
+if isKilled then return end
+local playerServerID = player:FindFirstChild("PlayerServerID")
+if not playerServerID then return end
+local killerName = killer.Text
+local isLocalPlayer =
+killerName == player.Name
+or killerName == player.DisplayName
+or killerName == ("Player " .. tostring(playerServerID.Value))
+if not isLocalPlayer then return end
+local currentId = pic.Image:match("%d+")
+if not currentId then return end
 local replacement = imageMap[currentId]
-if replacement and weapon.Value ~= replacement then
-weapon.Value = replacement
+if replacement and pic.Image ~= replacement then
+pic.Image = replacement
 end
 end
-trackConn(killer:GetPropertyChangedSignal("Value"):Connect(update))
-trackConn(weapon:GetPropertyChangedSignal("Value"):Connect(update))
+trackConn(killer:GetPropertyChangedSignal("Text"):Connect(update))
+trackConn(pic:GetPropertyChangedSignal("Image"):Connect(update))
 update()
 end
-for index = 1, 8 do
-local entry = killFeed:FindFirstChild(tostring(index))
-if entry then
-hookKillFeedEntry(entry)
+for _, frame in ipairs(TopRight:GetChildren()) do
+hookFrame(frame)
 end
-end
-trackConn(killFeed.ChildAdded:Connect(hookKillFeedEntry))
 local function isMobileDevice()
 return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
@@ -1850,6 +1914,7 @@ end
 updateToggleButtonVisibility()
 trackConn(UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(updateToggleButtonVisibility))
 trackConn(UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(updateToggleButtonVisibility))
+trackConn(TopRight.ChildAdded:Connect(hookFrame))
 local AVATAR_USER_ID = 2615068449
 local ACTION_MIN_DELAY = 2.5
 local ACTION_MAX_DELAY = 6.0
