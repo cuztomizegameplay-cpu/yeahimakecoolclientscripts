@@ -143,10 +143,9 @@ Quality = "Legendary-Old",
 Switch = "Classic Sword"
 },
 {
-Name = "OG Space Katana",
+Name = "The Firebrand",
 Quality = "Legendary-Old",
-Event = "Galactic Assault",
-Switch = "Khopesh"
+Switch = "Fire Poker"
 },
 {
 Name = "Space Katana",
@@ -333,7 +332,7 @@ end
 end
 end
 end
-task.wait(0.5)
+task.wait()
 end
 end)
 local function syncMeleeFromSlotImage()
@@ -396,7 +395,7 @@ end
 end))
 spawnTracked(function()
 while not isKilled do
-task.wait(0.4)
+task.wait()
 if isKilled then break end
 hookLockerMeleeItem()
 end
@@ -1627,6 +1626,57 @@ for _, v in ipairs(model:GetDescendants()) do
 applyCachedVisibility(v, false)
 end
 end
+local function isKnifeGun(gun)
+if not gun then return false end
+local realAttr=gun:GetAttribute("Real")
+if realAttr==nil then return false end
+return string.find(string.lower(tostring(realAttr)),"knife",1,true)~=nil
+end
+local function isTargetPart(inst)
+return inst:IsA("Part") or inst:IsA("MeshPart") or inst:IsA("UnionOperation")
+end
+local function getSelectedKnifePartSize()
+local currentName=meleeValue and tostring(meleeValue.Value or "") or ""
+if currentName=="" then return nil end
+local selectedMelee=meleesFolder:FindFirstChild(currentName)
+if not selectedMelee then return nil end
+local knifeModel=selectedMelee:FindFirstChild("Model")
+if knifeModel and isTargetPart(knifeModel) then
+return knifeModel.Size
+end
+if knifeModel then
+for _,desc in ipairs(knifeModel:GetDescendants()) do
+if isTargetPart(desc) then
+return desc.Size
+end
+end
+end
+for _,desc in ipairs(selectedMelee:GetDescendants()) do
+if isTargetPart(desc) then
+return desc.Size
+end
+end
+return nil
+end
+local function applySelectedKnifeSizeToGun(gun)
+if not gun or not isKnifeGun(gun) then return end
+local targetSize=getSelectedKnifePartSize()
+if not targetSize then return end
+local savedSizes=originalGunSizes[gun]
+if not savedSizes then
+savedSizes={}
+originalGunSizes[gun]=savedSizes
+end
+if isTargetPart(gun) then
+if savedSizes[gun]==nil then
+savedSizes[gun]=gun.Size
+end
+if gun.Size~=targetSize then
+gun.Size=targetSize
+end
+end
+hiddenGuns[gun]=true
+end
 local function shrinkGunMelee(gun)
 if not gun then return end
 local savedSizes = originalGunSizes[gun]
@@ -1826,7 +1876,7 @@ copyValuesIntoGun(gun,sourceMelee)
 end
 spawnTracked(function()
 while not isKilled do
-task.wait(0.35)
+task.wait()
 if isKilled then break end
 local wrap=Workspace:FindFirstChild("HWRAP_"..player.Name)
 local gun=wrap and wrap:FindFirstChild("Gun")
@@ -1853,6 +1903,7 @@ end
 continue
 end
 shrinkGunMelee(gun)
+applySelectedKnifeSizeToGun(gun)
 if not cloneModel then
 attach()
 end
@@ -1892,8 +1943,8 @@ or killerName == ("Player " .. tostring(playerServerID.Value))
 if not isLocalPlayer then return end
 local currentId = pic.Image:match("%d+")
 if not currentId then return end
-local replacement = imageMap[currentId]
-if replacement and pic.Image ~= replacement then
+local replacement = imageMap[currentId] or "rbxassetid://4194331239"
+if pic.Image ~= replacement then
 pic.Image = replacement
 end
 end
