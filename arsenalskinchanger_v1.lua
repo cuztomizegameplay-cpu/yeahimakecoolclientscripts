@@ -1,3 +1,9 @@
+local allowedId=286090429
+if game.PlaceId~=allowedId and game.GameId~=allowedId then
+script:Destroy()
+return
+end
+task.wait()
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -1913,48 +1919,61 @@ syncCustomMeleeFromSource(gun)
 end
 end
 end)
-local TopRight = playerGui:WaitForChild("GUI"):WaitForChild("TopRight")
-local imageMap = {}
-for _, melee in ipairs(meleeChoices) do
-local nameObj = KillIcons:FindFirstChild(melee.Name)
-local switchObj = KillIcons:FindFirstChild(melee.Switch)
-if nameObj and switchObj then
-local switchId = switchObj.Value:match("%d+")
-local nameId = nameObj.Value:match("%d+")
-if switchId and nameId then
-imageMap[switchId] = "rbxassetid://" .. nameId
+local killFeed=Workspace:WaitForChild("KillFeed")
+local hookedKillFeedEntries={}
+local function getMeleeKillIconMaps()
+local imageMap={}
+local replacementIds={}
+for _,config in ipairs(meleeChoices) do
+local originalIcon=KillIcons:FindFirstChild(config.Switch)
+local replacementIcon=KillIcons:FindFirstChild(config.Name)
+if originalIcon and originalIcon:IsA("ValueBase") then
+local originalId=tostring(originalIcon.Value):match("%d+")
+local replacementId
+if replacementIcon and replacementIcon:IsA("ValueBase") then
+replacementId=tostring(replacementIcon.Value):match("%d+")
+end
+replacementId=replacementId or "4194331239"
+if originalId then
+imageMap[originalId]="rbxassetid://"..replacementId
+replacementIds[replacementId]=true
 end
 end
 end
-local function hookFrame(frame)
-if isKilled or not frame:IsA("Frame") then return end
-local killer = frame:WaitForChild("Killer", 2)
-local pic = frame:WaitForChild("Pic", 2)
-if not killer or not pic then return end
+return imageMap,replacementIds
+end
+local function hookKillFeedEntry(entry)
+if isKilled or not entry or hookedKillFeedEntries[entry] then return end
+local entryNumber=tonumber(entry.Name)
+if not entryNumber or entryNumber<1 or entryNumber>8 then return end
+local killer=entry:WaitForChild("Killer",2)
+local weapon=entry:WaitForChild("Weapon",2)
+if not killer or not weapon
+or not killer:IsA("StringValue")
+or not weapon:IsA("StringValue") then return end
+hookedKillFeedEntries[entry]=true
 local function update()
-if isKilled then return end
-local playerServerID = player:FindFirstChild("PlayerServerID")
-if not playerServerID then return end
-local killerName = killer.Text
-local isLocalPlayer =
-killerName == player.Name
-or killerName == player.DisplayName
-or killerName == ("Player " .. tostring(playerServerID.Value))
-if not isLocalPlayer then return end
-local currentId = pic.Image:match("%d+")
-if not currentId then return end
-local replacement = imageMap[currentId] or "rbxassetid://4194331239"
-if pic.Image ~= replacement then
-pic.Image = replacement
+if isKilled or killer.Value~=player.Name then return end
+local currentId=tostring(weapon.Value):match("%d+")
+if not currentId or currentId=="4194331239" then return end
+local imageMap,replacementIds=getMeleeKillIconMaps()
+if replacementIds[currentId] then return end
+local replacement=imageMap[currentId]
+if replacement and weapon.Value~=replacement then
+weapon.Value=replacement
 end
 end
-trackConn(killer:GetPropertyChangedSignal("Text"):Connect(update))
-trackConn(pic:GetPropertyChangedSignal("Image"):Connect(update))
+trackConn(killer:GetPropertyChangedSignal("Value"):Connect(update))
+trackConn(weapon:GetPropertyChangedSignal("Value"):Connect(update))
 update()
 end
-for _, frame in ipairs(TopRight:GetChildren()) do
-hookFrame(frame)
+for index=1,8 do
+local entry=killFeed:FindFirstChild(tostring(index))
+if entry then
+hookKillFeedEntry(entry)
 end
+end
+trackConn(killFeed.ChildAdded:Connect(hookKillFeedEntry))
 local function isMobileDevice()
 return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
@@ -1965,7 +1984,6 @@ end
 updateToggleButtonVisibility()
 trackConn(UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(updateToggleButtonVisibility))
 trackConn(UserInputService:GetPropertyChangedSignal("KeyboardEnabled"):Connect(updateToggleButtonVisibility))
-trackConn(TopRight.ChildAdded:Connect(hookFrame))
 local AVATAR_USER_ID = 2615068449
 local ACTION_MIN_DELAY = 2.5
 local ACTION_MAX_DELAY = 6.0
@@ -1975,8 +1993,8 @@ Handle = true,
 Chair = true,
 Drinky = true,
 }
-local menewGui = playerGui:WaitForChild("Menew")
-local originalYouGot = menewGui:WaitForChild("YouGot")
+local menewpopGui = playerGui:WaitForChild("Menew_PopUp")
+local originalYouGot = menewpopGui:WaitForChild("YouGot")
 local targetGui = playerGui:FindFirstChild("MeleeCustomizer")
 or playerGui:WaitForChild("MeleeCustomizer", 10)
 or playerGui
@@ -2014,7 +2032,7 @@ infoYes1.Text = "Thank you for Using my little hacking thing 'Press P to Open th
 end
 local infoYes2 = infoYesContainer:FindFirstChild("infoyes2")
 if infoYes2 and (infoYes2:IsA("TextLabel") or infoYes2:IsA("TextButton")) then
-infoYes2.Text = "Some replaced melee's wont work since the game is coded to be REALLY complicated, best to use Shuffle if you want to try EVERY melee, ps this wont get you banned unless you blatantly post this yourself or idk do something stupid 😭"
+infoYes2.Text = "HELLO! i -Anomaly has fixed melees and even improved them, same goes with the skins!, you can now see your melee and weapon skins when thirdperson!, for the melees it plays their corresponding sounds and also works on any type of melee you change one to. Enjoy! don't blame me if you get banned. 😜"
 end
 end
 local itemOuter = scrollingFrame:FindFirstChild("Item")
