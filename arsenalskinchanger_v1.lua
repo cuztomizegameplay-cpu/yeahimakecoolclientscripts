@@ -1561,7 +1561,7 @@ else
 object.Color = GOLD_KNIFE_COLOR
 end
 if object.Material ~= Enum.Material.Neon then
-object.Material = Enum.Material.Metal
+object.Material = Enum.Material.Plastic
 end
 object.Reflectance = 0.25
 else
