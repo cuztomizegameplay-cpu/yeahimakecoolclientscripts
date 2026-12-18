@@ -79,6 +79,11 @@ Quality = "Promo",
 Switch = "Balloon Sword"
 },
 {
+Name = "Ban Hammer",
+Quality = "Promo",
+Switch = "Beast Hammer"
+},
+{
 Name = "Let The Skies Fall",
 Quality = "Remains of a Comet",
 Switch = "Mop"
@@ -341,20 +346,71 @@ end
 task.wait()
 end
 end)
-local function switchToReplacementMelee()
+local function syncMeleeFromSlotImage()
 if isKilled then return end
-local currentName=tostring(meleeValue.Value or "")
-for _,config in ipairs(meleeChoices)do
-if currentName==config.Switch then
-if meleeValue.Value~=config.Name then
-meleeValue.Value=config.Name
+local slotMelees = locker:FindFirstChild("Slots") and locker.Slots:FindFirstChild("Melees")
+local item = slotMelees and slotMelees:FindFirstChild("Item")
+if not (item and item:IsA("ImageLabel")) then return end
+local currentImage = item.Image
+for _, config in ipairs(meleeChoices) do
+local imgValue = imageFolder:FindFirstChild(config.Name)
+if imgValue and imgValue.Value == currentImage then
+if meleeValue.Value ~= config.Name then
+meleeValue.Value = config.Name
 end
-return
+break
 end
 end
 end
-trackConn(meleeValue:GetPropertyChangedSignal("Value"):Connect(switchToReplacementMelee))
-switchToReplacementMelee()
+local slotMeleesRef = slots:FindFirstChild("Melees")
+local function hookLockerMeleeItem()
+if isKilled then return end
+local currentSlotMelees = locker:FindFirstChild("Slots") and locker.Slots:FindFirstChild("Melees")
+if not currentSlotMelees then return end
+local item = currentSlotMelees:FindFirstChild("Item")
+if not (item and item:IsA("ImageLabel")) then return end
+local function onImageChanged()
+if isKilled then return end
+local currentImage = item.Image
+for _, config in ipairs(meleeChoices) do
+local imgValue = imageFolder:FindFirstChild(config.Name)
+if imgValue and imgValue.Value == currentImage then
+if meleeValue.Value ~= config.Name then
+meleeValue.Value = config.Name
+end
+break
+end
+end
+end
+if not item:GetAttribute("MeleeSyncConnected") then
+item:SetAttribute("MeleeSyncConnected", true)
+trackConn(item:GetPropertyChangedSignal("Image"):Connect(onImageChanged))
+trackConn(item.Changed:Connect(function(prop)
+if prop == "Image" then
+onImageChanged()
+end
+end))
+end
+onImageChanged()
+end
+hookLockerMeleeItem()
+trackConn(melees.ChildAdded:Connect(function(child)
+if isKilled then return end
+if child.Name == "Item" then
+task.defer(function()
+if not isKilled then
+hookLockerMeleeItem()
+end
+end)
+end
+end))
+spawnTracked(function()
+while not isKilled do
+task.wait()
+if isKilled then break end
+hookLockerMeleeItem()
+end
+end)
 local baseMeleeItems = {}
 local generatedMeleeItems = {}
 for _, item in ipairs(meleesFolder:GetChildren()) do
