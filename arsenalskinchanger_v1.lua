@@ -1444,6 +1444,38 @@ end
 end
 end
 end
+local function applySkinToCustomMelee(model)
+if not model then return end
+local props=getEquippedSkinProps()
+if not props or props.Texture=="" then return end
+for _,obj in ipairs(model:GetDescendants())do
+if (obj:IsA("BasePart")or obj:IsA("MeshPart"))and(obj.Name=="Part"or obj.Name=="Handle")then
+local skinTextures={}
+for _,child in ipairs(obj:GetChildren())do
+if child:IsA("Texture")and(child.Name=="Skin"or child.Name=="Skin_f")then
+table.insert(skinTextures,child)
+end
+end
+if #skinTextures==0 then
+for _,face in ipairs(ALL_FACES)do
+local tex=Instance.new("Texture")
+tex.Name="Skin_f"
+tex.Face=face
+tex.Parent=obj
+table.insert(skinTextures,tex)
+end
+end
+for _,tex in ipairs(skinTextures)do
+tex.Texture=props.Texture
+tex.Color3=props.Color3
+if props.ScaleU and props.ScaleV then
+tex.StudsPerTileU=props.ScaleU
+tex.StudsPerTileV=props.ScaleV
+end
+end
+end
+end
+end
 local ALL_FACES = {
 Enum.NormalId.Front,
 Enum.NormalId.Back,
@@ -1919,6 +1951,7 @@ if not cloneModel then
 attach()
 end
 if cloneModel then
+applySkinToCustomMelee(cloneModel)
 applyGoldenKnifeColor(cloneModel)
 syncCustomMeleeFromSource(gun)
 end
