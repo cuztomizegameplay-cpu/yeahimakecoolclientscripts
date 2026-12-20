@@ -1,5 +1,5 @@
-local allowedId=286090429
-if game.PlaceId~=allowedId and game.GameId~=allowedId then
+local allowedIds={286090429,112464274410705,79137385850056}
+if not table.find(allowedIds,game.PlaceId) and not table.find(allowedIds,game.GameId) then
 script:Destroy()
 return
 end
@@ -81,7 +81,7 @@ Switch = "Balloon Sword"
 {
 Name = "Ban Hammer",
 Quality = "Promo",
-Switch = "Beast Hammer"
+Switch = "Crowbar"
 },
 {
 Name = "Let The Skies Fall",
