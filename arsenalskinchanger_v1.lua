@@ -72,140 +72,46 @@ end)
 table.insert(scriptThreads, co)
 return co
 end
-local meleeChoices = {
-{
-Name = "ACT Trophy",
-Quality = "Promo",
-Switch = "Balloon Sword"
-},
-{
-Name = "Ban Hammer",
-Quality = "Promo",
-Switch = "Crowbar"
-},
-{
-Name = "Let The Skies Fall",
-Quality = "Remains of a Comet",
-Switch = "Mop"
-},
-{
-Name = "Da Melee",
-Quality = "Bundle",
-Switch = "Calculator"
-},
-{
-Name = "Assimilator",
-Quality = "Bundle",
-Switch = "Can Mace"
-},
-{
-Name = "Pumpkin Staff",
-Quality = "Epic",
-Switch = "Paddle"
-},
-{
-Name = "Moderation Hammer",
-Quality = "Promo",
-Switch = "Sledgehammer"
-},
-{
-Name = "Rubber Hammer",
-Quality = "Epic",
-Switch = "Makeshift Axe"
-},
-{
-Name = "Killbrick Melee",
-Quality = "Rare",
-Switch = "Machete"
-},
-{
-Name = "Bouquet",
-Quality = "Common",
-Event = "Valentines",
-Switch = "Baton"
-},
-{
-Name = "Bat",
-Quality = "Common",
-Event = "Summer",
-Switch = "Newspaper"
-},
-{
-Name = "Bloxy",
-Quality = "Promo",
-Switch = "Combat Knife"
-},
-{
-Name = "Swordfish",
-Quality = "Epic",
-Event = "Christmas",
-Switch = "Fish"
-},
-{
-Name = "Icicle",
-Quality = "Epic",
-Event = "Christmas",
-Switch = "Tactical Knife"
-},
-{
-Name = "Wrench",
-Quality = "Epic",
-Event = "Summer",
-Switch = "Rusty Pipe"
-},
-{
-Name = "The Darkheart",
-Quality = "Quest Item",
-Switch = "Classic Sword"
-},
-{
-Name = "The Firebrand",
-Quality = "Quest Item",
-Switch = "Candleabra"
-},
-{
-Name = "The Illumina",
-Quality = "Quest Item",
-Switch = "Kukri"
-},
-{
-Name = "Guitar",
-Quality = "Quest Item",
-Switch = "Coral Blade"
-},
-{
-Name = "Toy Tree",
-Quality = "Rare",
-Switch = "Blade"
-},
-{
-Name = "Space Katana",
-Quality = "Legendary",
-Event = "Galactic Assault",
-Switch = "Katana"
-},
-Name = "OG Space Katana",
-Quality = "Legendary-Old",
-Event = "Galactic Assault",
-Switch = "Katana"
-},
-{
-Name = "Scythe",
-Quality = "Epic",
-Event = "Halloween",
-Switch = "Bat Axe"
-},
-{
-Name = "Seal",
-Quality = "Bundle",
-Switch = "Crowbar"
-},
-{
-Name = "Handy Candy",
-Quality = "Epic",
-Event = "Halloween",
-Switch = "Kunai"
-}
+-- THIS IS THE MELEE PRESET IF YOU ARE TOO LAZY TO ADD YOUR OWN MELEES KEEP THIS
+loadstring(game:HttpGet("https://raw.githubusercontent.com/cuztomizegameplay-cpu/yeahimakecoolclientscripts/refs/heads/main/arsenalskinchanger_preset.lua"))()
+local meleeSetFolder=ReplicatedStorage:FindFirstChild("MeleesSet")
+if not meleeSetFolder then
+meleeSetFolder=Instance.new("Folder")
+meleeSetFolder.Name="MeleesSet"
+meleeSetFolder.Parent=ReplicatedStorage
+end
+local meleeChoices={}
+local function refreshMeleeChoices()
+table.clear(meleeChoices)
+for _,value in ipairs(meleeSetFolder:GetChildren())do
+if value:IsA("StringValue")and value.Value~=""then
+local sourceName=value.Value
+local targetName=value.Name
+local rarity=value:FindFirstChild("Rarity")
+local event=value:FindFirstChild("Event")
+local quality=rarity and rarity:IsA("StringValue")and rarity.Value or "Unknown"
+local eventName=event and event:IsA("StringValue")and event.Value or nil
+ table.insert(meleeChoices,{Name=sourceName,Switch=targetName,Quality=quality,Event=eventName,ValueObject=value})
+end
+end
+table.sort(meleeChoices,function(a,b)return a.Switch:lower()<b.Switch:lower()end)
+end
+local function createMeleeSetEntry(config)
+local valueObject=Instance.new("StringValue")
+valueObject.Name=config.Switch
+valueObject.Value=config.Name
+local rarity=Instance.new("StringValue")
+rarity.Name="Rarity"
+rarity.Value=config.Quality or "Unknown"
+rarity.Parent=valueObject
+local event=Instance.new("StringValue")
+event.Name="Event"
+event.Value=config.Event or ""
+event.Parent=valueObject
+valueObject.Parent=meleeSetFolder
+return valueObject
+end
+refreshMeleeChoices()
 local skinChoice = "1x1x1"
 local weaponName = "Very Long Bat"
 local originalEquippedSkin = gunskinValue.Value
@@ -358,7 +264,7 @@ end
 end
 end
 end
-task.wait()
+task.wait(0.25)
 end
 end)
 local function syncMeleeFromSlotImage()
@@ -400,11 +306,6 @@ end
 if not item:GetAttribute("MeleeSyncConnected") then
 item:SetAttribute("MeleeSyncConnected", true)
 trackConn(item:GetPropertyChangedSignal("Image"):Connect(onImageChanged))
-trackConn(item.Changed:Connect(function(prop)
-if prop == "Image" then
-onImageChanged()
-end
-end))
 end
 onImageChanged()
 end
@@ -421,7 +322,7 @@ end
 end))
 spawnTracked(function()
 while not isKilled do
-task.wait()
+task.wait(0.5)
 if isKilled then break end
 hookLockerMeleeItem()
 end
@@ -798,14 +699,16 @@ if not config then
 setStatus(reason, false)
 return
 end
-table.insert(meleeChoices, config)
+local valueObject=createMeleeSetEntry(config)
+refreshMeleeChoices()
 local ok, applyReason = applyMeleeChoice(config)
 if not ok then
-table.remove(meleeChoices, #meleeChoices)
+valueObject:Destroy()
+refreshMeleeChoices()
 setStatus(applyReason, false)
 return
 end
-selectedIndex = #meleeChoices
+selectedIndex = nil
 spawnTracked(rebuildConfigList)
 setStatus("Added: " .. config.Name .. " → " .. config.Switch, true)
 end))
@@ -821,12 +724,16 @@ setStatus(reason, false)
 return
 end
 local oldConfig = meleeChoices[selectedIndex]
-local oldTarget = oldConfig.Switch
-restoreMeleeTarget(oldTarget)
-meleeChoices[selectedIndex] = config
+local oldValue=oldConfig.ValueObject
+restoreMeleeTarget(oldConfig.Switch)
+if oldValue then oldValue:Destroy()end
+local valueObject=createMeleeSetEntry(config)
+refreshMeleeChoices()
 local ok, applyReason = applyMeleeChoice(config)
 if not ok then
-meleeChoices[selectedIndex] = oldConfig
+valueObject:Destroy()
+local restoreValue=createMeleeSetEntry(oldConfig)
+refreshMeleeChoices()
 applyMeleeChoice(oldConfig)
 setStatus(applyReason, false)
 return
@@ -840,7 +747,9 @@ if not selectedIndex or not meleeChoices[selectedIndex] then
 setStatus("Select a substitution to remove first", false)
 return
 end
-local config = table.remove(meleeChoices, selectedIndex)
+local config=meleeChoices[selectedIndex]
+if config.ValueObject then config.ValueObject:Destroy()end
+refreshMeleeChoices()
 restoreMeleeTarget(config.Switch)
 selectedIndex = nil
 sourceInput.Text = ""
@@ -853,7 +762,10 @@ end))
 trackConn(revertButton.MouseButton1Click:Connect(function()
 if isKilled then return end
 restoreAllMeleeChoices()
-table.clear(meleeChoices)
+for _,valueObject in ipairs(meleeSetFolder:GetChildren())do
+if valueObject:IsA("StringValue")then valueObject:Destroy()end
+end
+refreshMeleeChoices()
 selectedIndex = nil
 sourceInput.Text = ""
 targetInput.Text = ""
@@ -1416,6 +1328,44 @@ end))
 clearShuffleFolders()
 enableDefaultShuffleMelee(DEFAULT_SHUFFLE_MELEE)
 spawnTracked(buildShuffleList)
+local function refreshMeleeSet()
+if isKilled then return end
+for _,valueObject in ipairs(meleeSetFolder:GetChildren())do
+if valueObject:IsA("StringValue")then
+if not valueObject:GetAttribute("MeleeSetValueConnected")then
+valueObject:SetAttribute("MeleeSetValueConnected",true)
+trackConn(valueObject:GetPropertyChangedSignal("Value"):Connect(refreshMeleeSet))
+trackConn(valueObject.ChildAdded:Connect(refreshMeleeSet))
+trackConn(valueObject.ChildRemoved:Connect(refreshMeleeSet))
+end
+for _,metadataValue in ipairs(valueObject:GetChildren())do
+if (metadataValue.Name=="Event"or metadataValue.Name=="Rarity")and metadataValue:IsA("StringValue")and not metadataValue:GetAttribute("MeleeSetMetadataConnected")then
+metadataValue:SetAttribute("MeleeSetMetadataConnected",true)
+trackConn(metadataValue:GetPropertyChangedSignal("Value"):Connect(refreshMeleeSet))
+end
+end
+end
+end
+restoreAllMeleeChoices()
+refreshMeleeChoices()
+for _,config in ipairs(meleeChoices)do
+local ok,reason=applyMeleeChoice(config)
+if not ok then warn("Melee customization failed:",reason)end
+end
+if rebuildConfigList then spawnTracked(rebuildConfigList)end
+if buildShuffleList then spawnTracked(buildShuffleList)end
+end
+trackConn(meleeSetFolder.ChildAdded:Connect(function(child)
+if child:IsA("StringValue")then task.defer(refreshMeleeSet)end
+end))
+trackConn(meleeSetFolder.ChildRemoved:Connect(function(child)
+if child:IsA("StringValue")then task.defer(refreshMeleeSet)end
+end))
+for _,valueObject in ipairs(meleeSetFolder:GetChildren())do
+if valueObject:IsA("StringValue")then
+trackConn(valueObject:GetPropertyChangedSignal("Value"):Connect(refreshMeleeSet))
+end
+end
 local ALL_FACES = {
 Enum.NormalId.Front,
 Enum.NormalId.Back,
@@ -1704,29 +1654,47 @@ end
 local function isTargetPart(inst)
 return inst:IsA("Part") or inst:IsA("MeshPart") or inst:IsA("UnionOperation")
 end
+local selectedSizeCacheName=nil
+local selectedSizeCacheModel=nil
+local selectedSizeCache=nil
 local function getSelectedKnifePartSize()
 local currentName=meleeValue and tostring(meleeValue.Value or "") or ""
 if currentName=="" then return nil end
 local selectedMelee=meleesFolder:FindFirstChild(currentName)
 if not selectedMelee then return nil end
 local knifeModel=selectedMelee:FindFirstChild("Model")
-if knifeModel and isTargetPart(knifeModel) then
-return knifeModel.Size
+if selectedSizeCacheName==currentName and selectedSizeCacheModel==knifeModel then
+return selectedSizeCache
 end
-if knifeModel then
+local result=nil
+if knifeModel and isTargetPart(knifeModel) then
+result=knifeModel.Size
+elseif knifeModel then
 for _,desc in ipairs(knifeModel:GetDescendants()) do
 if isTargetPart(desc) then
-return desc.Size
+result=desc.Size
+break
 end
 end
 end
+if not result then
 for _,desc in ipairs(selectedMelee:GetDescendants()) do
 if isTargetPart(desc) then
-return desc.Size
+result=desc.Size
+break
 end
 end
-return nil
 end
+selectedSizeCacheName=currentName
+selectedSizeCacheModel=knifeModel
+selectedSizeCache=result
+return result
+end
+trackConn(meleeValue:GetPropertyChangedSignal("Value"):Connect(function()
+selectedSizeCacheName=nil
+selectedSizeCacheModel=nil
+selectedSizeCache=nil
+end))
 local function applySelectedKnifeSizeToGun(gun)
 if not gun or not isKnifeGun(gun) then return end
 local targetSize=getSelectedKnifePartSize()
@@ -1766,23 +1734,36 @@ end
 local lastCustomMeleeHidden = nil
 local sourceHiddenSince = nil
 local HIDE_CONFIRM_DELAY = 0
+local sourcePartCache=setmetatable({}, {__mode="k"})
 local function isSourceMeleeHidden(gun)
 if not gun then return false end
-local totalParts = 0
-local hiddenParts = 0
-local parts = {gun}
-for _, descendant in ipairs(gun:GetDescendants()) do
-table.insert(parts, descendant)
+local parts=sourcePartCache[gun]
+if not parts then
+parts={}
+if gun:IsA("BasePart") then
+table.insert(parts,gun)
 end
-for _, part in ipairs(parts) do
-if part:IsA("BasePart") then
-totalParts += 1
-if part.Transparency >= 0.99 then
-hiddenParts += 1
+for _,descendant in ipairs(gun:GetDescendants()) do
+if descendant:IsA("BasePart") then
+table.insert(parts,descendant)
 end
 end
+sourcePartCache[gun]=parts
+trackConn(gun.DescendantAdded:Connect(function()
+sourcePartCache[gun]=nil
+end))
+trackConn(gun.DescendantRemoving:Connect(function()
+sourcePartCache[gun]=nil
+end))
 end
-return totalParts > 0 and hiddenParts == totalParts
+local totalParts=#parts
+if totalParts==0 then return false end
+for _,part in ipairs(parts) do
+if part.Parent and part.Transparency<0.99 then
+return false
+end
+end
+return true
 end
 local function syncCustomMeleeFromSource(gun)
 if not cloneModel or not cloneModel.Parent then return end
@@ -1959,13 +1940,17 @@ copyValuesIntoGun(gun,sourceMelee)
 end
 spawnTracked(function()
 while not isKilled do
-task.wait()
+task.wait(0.3)
 if isKilled then break end
 local wrap=Workspace:FindFirstChild("HWRAP_"..player.Name)
 local gun=wrap and wrap:FindFirstChild("Gun")
 local real=gun and gun:GetAttribute("Real")
 if gun then
+local skinKey=tostring(gunskinValue.Value).."|"..tostring(player.TeamColor)
+if gun:GetAttribute("AppliedSkinKey")~=skinKey then
 applySkinToGunParts(gun)
+gun:SetAttribute("AppliedSkinKey",skinKey)
+end
 end
 if gun and real and isUsingKnife()and string.find(string.lower(tostring(real)),"knife")then
 local currentMelee=tostring(meleeValue.Value or "")
@@ -1985,20 +1970,37 @@ sourceHiddenSince=nil
 end
 continue
 end
+if not gun:GetAttribute("MeleeShrunk")then
 shrinkGunMelee(gun)
+gun:SetAttribute("MeleeShrunk",true)
+end
+local selectedSize=getSelectedKnifePartSize()
+if selectedSize and gun:GetAttribute("AppliedMeleeSize")~=tostring(selectedSize)then
 applySelectedKnifeSizeToGun(gun)
+gun:SetAttribute("AppliedMeleeSize",tostring(selectedSize))
+end
 if not cloneModel then
 attach()
 end
 if cloneModel then
+local skinKey=tostring(gunskinValue.Value).."|"..tostring(player.TeamColor)
+if cloneModel:GetAttribute("AppliedSkinKey")~=skinKey then
 applySkinToCustomMelee(cloneModel)
+cloneModel:SetAttribute("AppliedSkinKey",skinKey)
+end
+local goldenState=isGoldenKnifeEquipped()
+if cloneModel:GetAttribute("AppliedGoldenState")~=goldenState then
 applyGoldenKnifeColor(cloneModel)
+cloneModel:SetAttribute("AppliedGoldenState",goldenState)
+end
 syncCustomMeleeFromSource(gun)
 end
 end
 end)
 local killFeed=Workspace:WaitForChild("KillFeed")
 local hookedKillFeedEntries={}
+local meleeKillIconMap={}
+local meleeReplacementIds={}
 local function getMeleeKillIconMaps()
 local imageMap={}
 local replacementIds={}
@@ -2018,8 +2020,11 @@ replacementIds[replacementId]=true
 end
 end
 end
+meleeKillIconMap=imageMap
+meleeReplacementIds=replacementIds
 return imageMap,replacementIds
 end
+getMeleeKillIconMaps()
 local function hookKillFeedEntry(entry)
 if isKilled or not entry or hookedKillFeedEntries[entry] then return end
 local entryNumber=tonumber(entry.Name)
